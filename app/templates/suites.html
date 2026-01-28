@@ -1,0 +1,119 @@
+<!-- app/templates/suites.html -->
+{% extends "base.html" %}
+
+{% block title %}テストスイート - AutoTestHub{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <div class="flex justify-between items-center">
+        <h1 class="text-3xl font-bold">テストスイート</h1>
+        <button onclick="showCreateModal()" class="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700">
+            + 新規作成
+        </button>
+    </div>
+
+    <!-- テストスイート一覧 -->
+    <div id="suites-list" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <!-- JavaScriptで動的に生成 -->
+    </div>
+</div>
+
+<!-- 作成モーダル(簡易版) -->
+<div id="createModal" class="hidden fixed inset-0 bg-gray-600 bg-opacity-50 flex items-center justify-center">
+    <div class="bg-white p-8 rounded-lg shadow-xl w-96">
+        <h2 class="text-2xl font-bold mb-4">新規テストスイート作成</h2>
+        <form id="createForm" class="space-y-4">
+            <div>
+                <label class="block text-sm font-medium mb-1">名前</label>
+                <input type="text" id="suite-name" class="w-full border rounded p-2" required>
+            </div>
+            <div>
+                <label class="block text-sm font-medium mb-1">説明</label>
+                <textarea id="suite-description" class="w-full border rounded p-2" rows="3"></textarea>
+            </div>
+            <div>
+                <label class="block text-sm font-medium mb-1">対象URL</label>
+                <input type="url" id="suite-url" class="w-full border rounded p-2" required>
+            </div>
+            <div class="flex space-x-2">
+                <button type="submit" class="flex-1 bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700">
+                    作成
+                </button>
+                <button type="button" onclick="hideCreateModal()" class="flex-1 bg-gray-200 px-4 py-2 rounded hover:bg-gray-300">
+                    キャンセル
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    // テストスイート一覧を読み込み
+    async function loadSuites() {
+        const response = await fetch('/api/test-suites/');
+        const suites = await response.json();
+        
+        const container = document.getElementById('suites-list');
+        container.innerHTML = suites.map(suite => `
+            <div class="bg-white p-6 rounded-lg shadow hover:shadow-lg transition">
+                <h3 class="text-xl font-bold mb-2">${suite.name}</h3>
+                <p class="text-gray-600 text-sm mb-4">${suite.description || ''}</p>
+                <p class="text-gray-500 text-xs mb-4">${suite.target_url}</p>
+                <button onclick="executeSuite(${suite.id})" class="w-full bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700">
+                    テスト実行
+                </button>
+            </div>
+        `).join('');
+    }
+
+    // テストスイート作成
+    document.getElementById('createForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const data = {
+            name: document.getElementById('suite-name').value,
+            description: document.getElementById('suite-description').value,
+            target_url: document.getElementById('suite-url').value
+        };
+        
+        const response = await fetch('/api/test-suites/', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(data)
+        });
+        
+        if (response.ok) {
+            hideCreateModal();
+            loadSuites();
+            alert('テストスイートを作成しました');
+        }
+    });
+
+    // テスト実行
+    async function executeSuite(suiteId) {
+        if (!confirm('テストを実行しますか？')) return;
+        
+        const response = await fetch(`/api/test-suites/${suiteId}/execute`, {
+            method: 'POST'
+        });
+        
+        if (response.ok) {
+            alert('テスト実行を開始しました。結果はダッシュボードで確認できます。');
+        }
+    }
+
+    function showCreateModal() {
+        document.getElementById('createModal').classList.remove('hidden');
+    }
+
+    function hideCreateModal() {
+        document.getElementById('createModal').classList.add('hidden');
+        document.getElementById('createForm').reset();
+    }
+
+    // ページ読み込み時
+    loadSuites();
+</script>
+{% endblock %}

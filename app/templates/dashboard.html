@@ -1,0 +1,98 @@
+<!-- app/templates/dashboard.html -->
+{% extends "base.html" %}
+
+{% block title %}ダッシュボード - AutoTestHub{% endblock %}
+
+{% block content %}
+<div class="space-y-6">
+    <h1 class="text-3xl font-bold">ダッシュボード</h1>
+
+    <!-- 統計カード -->
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
+        <div class="bg-white p-6 rounded-lg shadow">
+            <p class="text-gray-500 text-sm">総テスト数</p>
+            <p id="total-tests" class="text-3xl font-bold mt-2">0</p>
+        </div>
+        <div class="bg-white p-6 rounded-lg shadow">
+            <p class="text-gray-500 text-sm">成功</p>
+            <p id="passed-tests" class="text-3xl font-bold mt-2 text-green-600">0</p>
+        </div>
+        <div class="bg-white p-6 rounded-lg shadow">
+            <p class="text-gray-500 text-sm">失敗</p>
+            <p id="failed-tests" class="text-3xl font-bold mt-2 text-red-600">0</p>
+        </div>
+        <div class="bg-white p-6 rounded-lg shadow">
+            <p class="text-gray-500 text-sm">成功率</p>
+            <p id="success-rate" class="text-3xl font-bold mt-2">0%</p>
+        </div>
+    </div>
+    <!-- グラフ -->
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div class="bg-white p-6 rounded-lg shadow">
+        <h2 class="text-xl font-bold mb-4">テスト結果分布</h2>
+        <canvas id="resultChart"></canvas>
+    </div>
+    <div class="bg-white p-6 rounded-lg shadow">
+        <h2 class="text-xl font-bold mb-4">最近の実行結果</h2>
+        <div id="recent-executions" class="space-y-2">
+            <!-- JavaScriptで動的に生成 -->
+        </div>
+    </div>
+</div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+    // 統計情報を取得
+    async function loadStatistics() {
+        const response = await fetch('/api/test-executions/statistics');
+        const data = await response.json();
+        
+        document.getElementById('total-tests').textContent = data.total;
+        document.getElementById('passed-tests').textContent = data.passed;
+        document.getElementById('failed-tests').textContent = data.failed;
+        document.getElementById('success-rate').textContent = data.success_rate.toFixed(1) + '%';
+        
+        // グラフ描画
+        const ctx = document.getElementById('resultChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'pie',
+            data: {
+                labels: ['成功', '失敗', 'エラー'],
+                datasets: [{
+                    data: [data.passed, data.failed, data.errors],
+                    backgroundColor: ['#10b981', '#ef4444', '#f59e0b']
+                }]
+            }
+        });
+    }
+
+    // 最近の実行結果を取得
+    async function loadRecentExecutions() {
+        const response = await fetch('/api/test-executions/?limit=10');
+        const executions = await response.json();
+        
+        const container = document.getElementById('recent-executions');
+        container.innerHTML = executions.map(exec => `
+            <div class="flex justify-between items-center p-3 border rounded">
+                <span>Test #${exec.case_id}</span>
+                <span class="px-2 py-1 rounded text-sm ${
+                    exec.status === 'passed' ? 'bg-green-100 text-green-800' :
+                    exec.status === 'failed' ? 'bg-red-100 text-red-800' :
+                    'bg-yellow-100 text-yellow-800'
+                }">${exec.status}</span>
+            </div>
+        `).join('');
+    }
+
+    // ページ読み込み時に実行
+    loadStatistics();
+    loadRecentExecutions();
+    
+    // 30秒ごとに更新
+    setInterval(() => {
+        loadStatistics();
+        loadRecentExecutions();
+    }, 30000);
+</script>
+{% endblock %}
